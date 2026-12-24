@@ -420,7 +420,7 @@ retry:
 
 orig_flow:
 	res = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
-	putname(fname);
+	/* filename_lookup() consumes fname via putname(). */
 #else
 	res = user_path_at(dfd, filename, lookup_flags, &path);
 #endif

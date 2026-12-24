@@ -258,7 +258,7 @@ retry:
 
 orig_flow:
 	error = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
-	putname(fname);
+	/* filename_lookup() consumes fname via putname(). */
 #else
 	error = user_path_at(dfd, filename, lookup_flags, &path);
 #endif // #ifdef CONFIG_KSU_SUSFS
