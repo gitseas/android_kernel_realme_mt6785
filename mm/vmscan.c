@@ -1538,6 +1538,74 @@ unsigned long reclaim_clean_pages_from_list(struct zone *zone,
 	return ret;
 }
 
+static unsigned long reclaim_pages_from_list(struct pglist_data *pgdat,
+					     struct list_head *page_list)
+{
+	struct scan_control sc = {
+		.gfp_mask = GFP_KERNEL,
+		.priority = DEF_PRIORITY,
+		.may_writepage = !laptop_mode,
+		.may_unmap = 1,
+		.may_swap = 1,
+	};
+	unsigned long nr_reclaimed;
+	unsigned long orig_isolated[2] = { 0, 0 };
+	unsigned long rem_isolated[2] = { 0, 0 };
+	struct reclaim_stat dummy_stat;
+	struct page *page, *next;
+
+	list_for_each_entry(page, page_list, lru)
+		orig_isolated[page_is_file_cache(page)] += hpage_nr_pages(page);
+
+	nr_reclaimed = shrink_page_list(page_list, pgdat, &sc,
+					TTU_IGNORE_ACCESS, &dummy_stat, true);
+
+	list_for_each_entry_safe(page, next, page_list, lru) {
+		rem_isolated[page_is_file_cache(page)] += hpage_nr_pages(page);
+		list_del(&page->lru);
+		putback_lru_page(page);
+	}
+
+	if (orig_isolated[0] > rem_isolated[0])
+		mod_node_page_state(pgdat, NR_ISOLATED_ANON,
+				    -(long)(orig_isolated[0] - rem_isolated[0]));
+	if (orig_isolated[1] > rem_isolated[1])
+		mod_node_page_state(pgdat, NR_ISOLATED_FILE,
+				    -(long)(orig_isolated[1] - rem_isolated[1]));
+
+	return nr_reclaimed;
+}
+
+unsigned long reclaim_pages(struct list_head *page_list)
+{
+	int nid = -1;
+	unsigned long nr_reclaimed = 0;
+	LIST_HEAD(node_page_list);
+	struct page *page;
+
+	while (!list_empty(page_list)) {
+		page = lru_to_page(page_list);
+		if (nid == -1) {
+			nid = page_to_nid(page);
+			INIT_LIST_HEAD(&node_page_list);
+		}
+		if (nid == page_to_nid(page)) {
+			ClearPageActive(page);
+			list_move(&page->lru, &node_page_list);
+			continue;
+		}
+		nr_reclaimed += reclaim_pages_from_list(NODE_DATA(nid),
+							&node_page_list);
+		nid = -1;
+	}
+
+	if (!list_empty(&node_page_list))
+		nr_reclaimed += reclaim_pages_from_list(NODE_DATA(nid),
+							&node_page_list);
+
+	return nr_reclaimed;
+}
+
 /*
  * Attempt to remove the specified page from its LRU.  Only take this page
  * if it is of the appropriate PageActive status.  Pages which are being
