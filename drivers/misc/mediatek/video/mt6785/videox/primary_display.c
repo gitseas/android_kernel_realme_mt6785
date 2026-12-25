@@ -10402,7 +10402,7 @@ unsigned int primary_display_get_idle_interval(unsigned int fps)
 	idle_interval = (unsigned int)(3 * frame_inteval + 1);
 #endif
 
-	idle_interval = (3 * 1000) / fps + 1;
+	idle_interval = max((3 * 1000) / fps + 1, 500U);
 
 	DISPMSG("[fps]:%s,[fps->idle interval][%d fps->%d ms]\n",
 		__func__, fps, idle_interval);
