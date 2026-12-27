@@ -85,7 +85,7 @@ int lcm_mode_status;
 int layer_layout_allow_non_continuous;
 
 /* Boundary of enter screen idle */
-unsigned long long idle_check_interval = 500;
+unsigned long long idle_check_interval = 300;
 int hrt_show_flag;
 
 /*********************** layer information statistic *********************/
